@@ -1,0 +1,22 @@
+# Data stays in S3, never in Git
+*.parquet
+data/raw/
+*.csv
+!data/processed/*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Node / frontend
+node_modules/
+dist/
+.env
+.env.*
+
+# AWS / OS
+.aws-sam/
+*.zip
+.DS_Store
