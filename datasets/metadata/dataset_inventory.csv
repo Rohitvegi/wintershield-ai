@@ -1,0 +1,6 @@
+Dataset_Name,Domain,Source_URL,Access_Method,Format,Coverage,Observations_vs_Model,Ground_Truth_Labels,Suitability
+"RSTGCN Indian Railway Network",Railway,https://github.com/KoyenaChowdhury/RSTGCN,GitHub Clone,CSV/Graph,"4,735 stations, 3,892 trains (Sept 2024)",Observed operational records,Yes (delays),High (topology + Sept 2024 delays)
+"Mangesh-07/indian-railways-delays",Railway,https://huggingface.co/datasets/Mangesh-07/indian-railways-delays,Hugging Face datasets,Parquet,Indian Railways tracking & delays,Observed tracking records,Yes (delays),High (tabular delay training)
+"prabh21243343/indian-railways-delays",Railway,https://huggingface.co/datasets/prabh21243343/indian-railways-delays,Hugging Face datasets,Parquet,Large-scale Indian Railways delays,Observed tracking records,Yes (delays),High (large-scale delay training)
+"Open-Meteo Historical Weather API",Weather,https://open-meteo.com/en/docs/historical-weather-api,REST API (no key),JSON/CSV,Global hourly,Model-derived reanalysis,No direct human fog label,High for weather features; NOT ground-truth visibility
+"NOAA Integrated Surface Database (ISD)",Weather,https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database,HTTPS/AWS Open Data,CSV,Global surface stations,Actual station observations,Yes (visibility & weather codes),High for ground-truth fog/visibility

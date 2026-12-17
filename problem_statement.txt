@@ -1,0 +1,96 @@
+# WinterShield AI — Problem Statement
+
+## 1. Background
+
+Railway transportation is a major mode of long-distance passenger travel. Many passengers travel through multiple trains to reach their final destinations, depending on connecting trains at intermediate railway stations.
+
+These journeys depend on coordination between train arrival times, connecting train departure times, and the time required for passengers to transfer between platforms.
+
+However, railway operations are subject to delays caused by various factors, including weather conditions, operational disruptions, congestion, and infrastructure-related constraints.
+
+Fog is particularly relevant because reduced visibility can affect railway operations and contribute to delays, especially during winter.
+
+## 2. The Core Problem
+
+Consider a passenger travelling from City A to City C through City B.
+
+The passenger's journey consists of:
+
+- Train A: City A → City B.
+- Train B: City B → City C.
+
+The passenger must reach the connecting platform before Train B departs.
+
+Suppose:
+
+- Train A is scheduled to arrive at 10:00 AM.
+- Train B is scheduled to depart at 10:40 AM.
+- The estimated platform transfer time is 15 minutes.
+
+The passenger initially has a 25-minute connection margin.
+
+However, if Train A experiences an unexpected delay and is predicted to arrive at 10:35 AM, the passenger will have insufficient time to reach Train B.
+
+Consequently, the passenger is likely to miss the connecting train.
+
+The problem is that passengers often do not have a reliable, sufficiently early, passenger-specific assessment of whether their connecting journey remains feasible.
+
+## 3. Why Does This Problem Occur?
+
+### A. Unpredictable Train Delays
+
+Train arrival times can change because of operational disruptions, congestion, weather conditions and other railway-related factors.
+
+Scheduled arrival times alone are insufficient to determine whether a passenger will make a connection.
+
+### B. Fog-Related Railway Disruptions
+
+During winter, fog and reduced visibility can affect railway operations.
+
+These conditions may contribute to slower train movement and increased journey uncertainty.
+
+However, the extent of their impact varies depending on location, weather conditions and railway operations.
+
+### C. Incomplete or Outdated Information
+
+Passengers may not always have sufficiently fresh and reliable information about incoming train arrival times.
+
+Outdated or inconsistent information makes it difficult to assess connection feasibility.
+
+### D. Platform Transfer Time
+
+Passengers need additional time to move between platforms.
+
+The required time varies depending on station layout, platform locations and passenger movement conditions.
+
+Simply comparing train arrival and departure times does not provide an accurate assessment of whether a connection is feasible.
+
+### E. Lack of Passenger-Specific Decision Support
+
+A train-delay prediction system may estimate how late a train will arrive, but it does not necessarily determine the consequences for an individual passenger.
+
+The same delay may be harmless for one passenger but cause another passenger to miss a connection.
+
+Passengers therefore need information that considers their complete connecting journey.
+
+## 4. Problem Definition
+
+There is a need for an intelligent, passenger-centric railway journey assistance system that can assess connecting-train feasibility under uncertain railway operating conditions.
+
+Such a system should consider predicted incoming train arrival times, weather-related disruption indicators, railway information reliability, and estimated platform transfer durations.
+
+It should identify connections that are likely to become infeasible and provide passengers with relevant alternative journey options.
+
+## 5. Impact of the Problem
+
+- Passengers may miss connecting trains.
+- Passengers may experience unexpected waiting periods.
+- Additional travel costs and inconvenience may arise.
+- Passengers may struggle to identify suitable alternatives.
+- Uncertainty about train arrivals makes journey planning difficult.
+
+## 6. Objective
+
+The objective of WinterShield AI is to reduce passenger uncertainty and improve connecting-journey decision-making by providing predictive, passenger-specific connection feasibility assessments and actionable alternative journey recommendations.
+
+The system aims to move beyond generic train-delay information and focus on the actual impact of railway disruptions on a passenger's connecting journey.

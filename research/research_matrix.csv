@@ -1,0 +1,7 @@
+Title,Authors,Year,DOI_or_URL,Component,Focus
+"Train Delay Estimation in Indian Railways by Including Weather Factors Through Machine Learning Techniques",N/A,2019,10.2174/2666255813666190912095739,Railway Delay,Weather-aware ML delay estimation for Indian Railways
+"Train Delay Prediction using Machine Learning",N/A,2019,10.35940/ijeat.A2088.129219,Railway Delay,RNN and Decision Trees for train delay
+"Train Delay Prediction System in India Using Machine Learning Techniques",N/A,2021,10.17148/IARJSET.2021.8325,Railway Delay,Random Forest vs SVM vs KNN
+"RSTGCN Indian Railway Network Dataset",Koyena Chowdhury,2024,https://github.com/KoyenaChowdhury/RSTGCN,Railway Delay,4735 stations / 3892 trains / Sept 2024 delays
+"Machine Learning Approach in the Prediction of Fog: An Early Warning System","Anand Shankar, Ashish Kumar, Vivek Sinha",2024,10.54302/mausam.v75i4.5919,Fog Prediction,Ensemble ML on synoptic data for IGP fog
+"Data-driven fog forecasting for the Indo-Gangetic Plains","Prasad Deshpande et al.",2025,10.18520/cs/v129/i6/502-512,Fog Prediction,ML + regional observatories + INSAT-3D for IGP

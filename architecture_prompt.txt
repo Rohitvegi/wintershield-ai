@@ -1,0 +1,563 @@
+# WinterShield AI — Project Understanding, Problem Statement and Solution Definition
+
+Act as a Senior AI/ML Researcher, Railway Systems Analyst, Product Architect, and Technical Problem-Solving Expert.
+
+I am developing a project called **WinterShield AI** for the AWS Winter Hacks 2026 — Fog Mode Challenge.
+
+Before designing or implementing anything, I want you to deeply understand the problem we are trying to solve, why it happens, the limitations of existing approaches, and how our proposed system addresses it.
+
+This document establishes the fundamental problem definition and solution logic. Treat it as the source of truth for all subsequent project decisions.
+
+Do not start writing code yet.
+
+---
+
+# 1. Project Identity
+
+**Project Name:** WinterShield AI
+
+**Project Title:** AI-Powered Fog-Aware Railway Connection Protection and Intelligent Journey Assistant
+
+**Tagline:** Predict the Delay. Protect Your Connection. Travel Smarter.
+
+**Application Type:** Software-based passenger assistance platform.
+
+**Primary Objective:** Help railway passengers avoid missing connecting trains by predicting incoming train delays, estimating platform transfer time, assessing connection feasibility, and recommending alternatives when necessary.
+
+---
+
+# 2. Understand the Actual Problem
+
+Consider a passenger travelling from City A to City C.
+
+The passenger's journey involves two trains:
+
+- Train A: City A → City B.
+- Train B: City B → City C.
+
+City B is the connecting station.
+
+The passenger must get off Train A, move to the appropriate platform, and board Train B.
+
+The passenger has a limited connection window.
+
+For example:
+
+- Train A is scheduled to arrive at 10:00 AM.
+- Train B is scheduled to depart at 10:40 AM.
+- The passenger needs approximately 15 minutes to transfer platforms.
+
+Under normal conditions, the passenger has 25 minutes of remaining buffer after accounting for transfer time.
+
+However, suppose Train A experiences a delay of 35 minutes.
+
+It is now predicted to arrive at 10:35 AM.
+
+The passenger requires another 15 minutes to transfer.
+
+The passenger cannot realistically board Train B, which departs at 10:40 AM.
+
+The passenger is now at risk of missing the connecting train.
+
+This is the core problem WinterShield AI addresses.
+
+## 2.1 Why does this problem occur?
+
+Several factors contribute to this problem.
+
+### A. Railway delays
+
+Incoming trains may be delayed because of:
+- Weather conditions.
+- Operational disruptions.
+- Congestion.
+- Signal-related issues.
+- Track conditions.
+- Other railway operational factors.
+
+### B. Fog-related disruptions
+
+Fog can reduce visibility and may affect railway operations.
+
+Depending on the operational conditions, it can contribute to:
+- Reduced train speeds.
+- Increased journey times.
+- Changes in arrival predictions.
+- Uncertainty in expected arrival times.
+
+We must investigate the actual relationship between weather and railway delays using data. Do not assume that every fog event causes a delay or that fog is the only reason for railway delays.
+
+### C. Incomplete or outdated information
+
+Passengers may receive:
+- Outdated train status.
+- Incomplete arrival information.
+- Delayed updates.
+- Uncertain arrival estimates.
+
+This makes it difficult to make decisions early.
+
+### D. Platform transfer time
+
+A passenger does not instantly move from one train to another.
+
+They need time to:
+- Get off the incoming train.
+- Navigate the station.
+- Reach the connecting platform.
+- Board the connecting train.
+
+The required transfer time depends on the station and platform arrangement.
+
+### E. Lack of passenger-specific connection assessment
+
+A general train-delay prediction does not answer the passenger's actual question.
+
+For example:
+
+Train A might be delayed by 20 minutes.
+
+That delay could be harmless for one passenger with a 90-minute connection window but disastrous for another passenger with only 25 minutes.
+
+Therefore, delay prediction alone is insufficient.
+
+The system must evaluate the passenger's specific connection.
+
+---
+
+# 3. The Actual Problem Statement
+
+Use the following as the central problem statement:
+
+Railway passengers travelling through connecting stations face the risk of missing subsequent trains due to unpredictable delays, particularly during adverse weather conditions such as fog. Existing timetable information and general train-status updates do not necessarily provide a passenger-specific assessment of whether a connecting journey remains feasible.
+
+Passengers need a system that combines train arrival predictions, weather intelligence, data reliability assessment, and estimated platform transfer times to evaluate connection feasibility in advance.
+
+If a connection is likely to be missed, passengers also need actionable alternative journey recommendations.
+
+**WinterShield AI aims to address this gap through an intelligent, data-driven railway connection protection system.**
+
+---
+
+# 4. What Exactly Are We Building?
+
+We are not building just:
+
+- A weather forecasting application.
+- A generic fog detection system.
+- A train-delay prediction model.
+- A railway timetable application.
+- A train tracking dashboard.
+
+We are building a **passenger-specific railway connection protection system**.
+
+The system combines multiple intelligent components to answer one central question:
+
+"Given the current information, predicted arrival time of my incoming train, and estimated platform transfer time, can I catch my connecting train? If not, what should I do next?"
+
+Every component must contribute to answering this question.
+
+---
+
+# 5. How WinterShield AI Solves the Problem
+
+Our proposed solution consists of the following stages.
+
+## Stage 1: Passenger Journey Registration
+
+The passenger enters:
+
+- Starting station.
+- Destination station.
+- Incoming train.
+- Connecting station.
+- Connecting train.
+- Journey date.
+
+The application identifies the relevant train schedules and connection information.
+
+Output: A passenger-specific journey configuration.
+
+## Stage 2: Railway Data Collection
+
+The system collects available railway information.
+
+Potential information includes:
+- Scheduled train arrival times.
+- Scheduled departure times.
+- Historical train delays.
+- Actual train arrival/departure records.
+- Train routes.
+- Station sequences.
+- Train status updates, if accessible.
+
+The system must know whether each record is scheduled, historical, or live.
+
+Output: Railway information relevant to the passenger's journey.
+
+## Stage 3: Weather Data Collection
+
+The system obtains weather information for relevant locations along the train route and around the connecting station.
+
+Potential features:
+- Temperature.
+- Relative humidity.
+- Dew point.
+- Wind speed.
+- Atmospheric pressure.
+- Visibility.
+- Historical weather observations.
+
+The objective is to understand whether adverse weather, particularly fog, may influence railway conditions.
+
+Output: Weather observations and derived weather features.
+
+## Stage 4: Data Validation and Reliability Assessment
+
+Before using the information, the system evaluates data quality.
+
+For weather:
+- Detect missing observations.
+- Identify physically invalid values.
+- Detect unusual measurements.
+- Identify inconsistent temporal patterns.
+
+For railway information:
+- Detect outdated updates.
+- Detect missing records.
+- Identify inconsistent timestamps.
+- Detect duplicate information.
+- Identify unreliable status information.
+
+Why is this necessary?
+
+A prediction based on incorrect or outdated information may produce a misleading connection-risk assessment.
+
+Output:
+- Validated data.
+- Data-quality indicators.
+- Freshness indicators.
+- Anomaly flags.
+
+## Stage 5: Train Arrival Delay Prediction
+
+This is one of our central ML components.
+
+The model estimates the expected arrival delay of the incoming train at the connecting station.
+
+Potential input features:
+- Historical train delays.
+- Previous station delays.
+- Train route.
+- Distance remaining.
+- Time of day.
+- Day of week.
+- Weather information, if the relationship is validated.
+
+Potential models:
+- Linear Regression.
+- Random Forest.
+- XGBoost.
+- ANN.
+- LSTM or Transformer if sufficient sequential data is available.
+
+Example:
+
+Scheduled arrival: 10:00 AM.
+
+Predicted delay: 35 minutes.
+
+Predicted arrival: 10:35 AM.
+
+Output:
+- Predicted delay.
+- Predicted arrival time.
+- Prediction uncertainty, if supported.
+
+Important: The model must be trained and evaluated using appropriate historical data. Do not fabricate predictions or model performance.
+
+## Stage 6: Fog Risk Prediction
+
+This is a supporting intelligence component.
+
+The model attempts to estimate fog risk based on relevant meteorological features.
+
+Potential features:
+- Temperature.
+- Relative humidity.
+- Dew-point depression.
+- Wind speed.
+- Visibility.
+- Historical weather sequences.
+
+Potential models:
+- Logistic Regression.
+- Random Forest.
+- XGBoost.
+- ANN.
+- LSTM, if appropriate.
+
+The purpose is to identify weather conditions that could contribute to railway disruption.
+
+Critical requirement:
+
+A supervised fog prediction model needs suitable ground-truth fog or visibility labels.
+
+If reliable labels are unavailable, implement a transparent weather-based heuristic and describe it accurately. Do not present a proxy as a trained fog prediction model.
+
+Also, fog risk must not automatically be converted into train delay. The relationship must be supported by data.
+
+Output:
+- Fog risk category or probability, depending on model validation.
+- Supporting weather observations.
+- Data confidence.
+
+## Stage 7: Station Transfer-Time Estimation
+
+This is an essential component of the project.
+
+The system estimates how long the passenger needs to transfer between the incoming and connecting trains.
+
+For example:
+
+- Incoming train arrives at Platform 2.
+- Connecting train departs from Platform 6.
+- Estimated transfer duration: 15 minutes.
+
+The estimate should be based on reliable station/platform information where available.
+
+If platform layouts or walking distances are unavailable, use a documented station-level estimate rather than inventing platform-specific details.
+
+Output:
+- Estimated transfer duration.
+- Estimation method.
+- Uncertainty or limitations.
+
+## Stage 8: Connection Feasibility and Risk Assessment
+
+This is the central decision-making component.
+
+The system combines:
+
+1. Connecting train scheduled departure.
+2. Predicted incoming train arrival.
+3. Estimated transfer time.
+4. Prediction uncertainty.
+5. Data freshness and reliability.
+
+Calculate:
+
+Connection Margin = Connecting Train Departure Time - Predicted Incoming Train Arrival Time - Estimated Transfer Time
+
+Example:
+
+Connecting train departure: 10:40 AM.
+
+Predicted incoming train arrival: 10:35 AM.
+
+Transfer time: 15 minutes.
+
+Connection Margin = 10:40 - 10:35 - 15 minutes.
+
+Connection Margin = -10 minutes.
+
+Interpretation:
+
+The passenger is predicted to miss the connecting train.
+
+The application should communicate:
+- Why the connection is at risk.
+- Which prediction and transfer-time estimate were used.
+- How much time is missing.
+- Whether the input information is reliable.
+
+Possible categories:
+- Comfortable connection.
+- Tight connection.
+- High-risk connection.
+- Predicted missed connection.
+
+These categories must be defined using documented rules, not arbitrary ML probabilities.
+
+## Stage 9: Alternative Train Recommendation
+
+When the passenger is predicted to miss Train B, the system should help identify alternative trains.
+
+The system searches for trains that:
+- Depart from the connecting station.
+- Travel toward the passenger's destination.
+- Have a departure time that the passenger can realistically reach.
+- Have a feasible route based on available timetable information.
+
+Rank alternatives using:
+- Departure feasibility.
+- Expected destination arrival time, if available.
+- Waiting time.
+- Journey duration.
+- Number of transfers.
+- Data reliability.
+
+Example:
+
+Original connection: Predicted missed.
+
+Alternative 1: Departs at 11:30 AM.
+
+Alternative 2: Departs at 12:15 PM.
+
+The application compares the alternatives and recommends the best feasible option based on the available data.
+
+Do not claim live confirmation, ticket availability, or seat availability unless the relevant data source provides it.
+
+## Stage 10: Continuous Journey Monitoring
+
+The system should continue evaluating the passenger's journey when new railway or weather updates become available.
+
+It should:
+- Update incoming train arrival predictions.
+- Recalculate connection margins.
+- Detect changes in connection risk.
+- Update alternative recommendations.
+- Generate alerts when the situation changes.
+
+For the initial prototype, periodic polling or manual refresh is sufficient.
+
+---
+
+# 6. Understand the Relationship Between the Components
+
+The system must not treat every component as an independent feature.
+
+Their relationship should be:
+
+Railway data + Weather data
+        ↓
+Data validation and reliability assessment
+        ↓
+Delay prediction + Fog intelligence
+        ↓
+Predicted incoming train arrival
+        +
+Station transfer-time estimation
+        +
+Connecting train departure
+        ↓
+Connection feasibility engine
+        ↓
+Connection risk assessment
+        ↓
+Is the connection feasible?
+        ↓
+Yes → Display connection status and monitor.
+No → Search and rank alternative trains.
+        ↓
+Passenger receives actionable information.
+
+The fog module is an additional source of intelligence.
+
+The delay prediction module estimates train arrival.
+
+The transfer-time module accounts for the physical movement required at the station.
+
+The connection-risk engine combines these values.
+
+The recommendation engine suggests the next action.
+
+This distinction is fundamental.
+
+---
+
+# 7. What Makes WinterShield AI Different?
+
+The key difference is that the system does not stop at predicting train delays.
+
+A conventional delay prediction system answers:
+
+"How late will this train arrive?"
+
+WinterShield AI answers:
+
+"Will this particular passenger make their connecting train, and what is the best alternative if they cannot?"
+
+Our proposed value comes from combining:
+
+1. Train delay prediction.
+2. Fog and weather intelligence.
+3. Railway data reliability assessment.
+4. Platform transfer-time estimation.
+5. Passenger-specific connection feasibility.
+6. Alternative journey recommendations.
+7. Continuous monitoring and alerts.
+
+The connection-risk assessment is the central intelligence of the product.
+
+---
+
+# 8. Limitations and Assumptions
+
+You must account for the following limitations during design and implementation.
+
+1. Historical railway data may not be readily available.
+2. Live railway tracking APIs may not be accessible.
+3. Actual fog labels may not exist in available weather datasets.
+4. Platform-level information may be incomplete.
+5. Historical missed-connection labels may not exist.
+6. Alternative train availability may only be based on published timetables.
+7. Predictions are uncertain and should never be presented as guarantees.
+
+For every unavailable dataset or capability:
+- Identify what is missing.
+- Explain which functionality depends on it.
+- Propose a reasonable MVP alternative.
+- Clearly label assumptions and limitations.
+
+Do not invent external integrations or claim that they exist.
+
+---
+
+# 9. Development Philosophy
+
+We are a beginner team.
+
+We will use AI coding tools to assist with research, data collection scripts, ML implementation, frontend, backend, testing, and integration.
+
+Initially, everything must run locally on our laptops.
+
+We will use:
+
+- Python for ML and data processing.
+- Jupyter Notebook for experimentation.
+- FastAPI for the backend.
+- React, Vite and Tailwind CSS for the frontend.
+- SQLite for local application data.
+- Local storage for datasets and model artifacts.
+
+AWS deployment is a future stage, not a prerequisite.
+
+Keep the project modular, understandable, and implementable within a short hackathon timeline.
+
+---
+
+# 10. What I Expect You to Produce
+
+After understanding this problem, produce the following:
+
+1. A concise, formal problem statement.
+2. A detailed explanation of the real-world problem.
+3. Root causes of missed railway connections.
+4. Proposed solution and its operating principles.
+5. Complete passenger journey use case.
+6. Explanation of every AI/ML component and why it is needed.
+7. Explanation of how all components work together.
+8. A comparison between conventional train-delay prediction and WinterShield AI.
+9. Key technical challenges and data requirements.
+10. MVP scope versus advanced features.
+11. A clear explanation of what the system can and cannot claim.
+
+Use concrete examples and logical reasoning.
+
+Do not start generating code.
+
+Do not blindly agree with our proposed approach. Identify weaknesses, unsupported assumptions, redundant components, and technically unrealistic features.
+
+**Final objective: I want you to understand WinterShield AI as a passenger-specific railway connection protection system, where AI predicts relevant disruptions and a decision engine converts those predictions into useful passenger actions.**
