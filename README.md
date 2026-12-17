@@ -29,6 +29,16 @@ docs/              architecture, video script, sources
 infra/             create_tables.sh (run in AWS CloudShell)
 ```
 
+## Deploy (AWS CloudShell, Mumbai)
+
+```bash
+git clone https://github.com/namruthtej-123/hackathon_amazon.git && cd hackathon_amazon
+bash infra/create_tables.sh     # DynamoDB tables (safe to re-run)
+bash infra/deploy_api.sh        # Lambda + HTTP API POST /assess; prints the API URL
+```
+
+Local check of the risk rules: `cd backend/assess && python3 test_assess.py`
+
 ## Data sources
 
 - Train delays: [pjay-in/indian-railways-delays](https://huggingface.co/datasets/pjay-in/indian-railways-delays) (cc-by-4.0)

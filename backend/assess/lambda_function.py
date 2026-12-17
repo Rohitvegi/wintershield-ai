@@ -25,7 +25,13 @@ def reply(code, body):
 
 
 def lambda_handler(event, context):
-    method = event.get("requestContext", {}).get("http", {}).get("method", "POST")
+    # HTTP API (payload v2) puts the method under requestContext.http;
+    # REST API (payload v1) puts it in httpMethod. Accept both.
+    method = (
+        event.get("httpMethod")
+        or event.get("requestContext", {}).get("http", {}).get("method")
+        or "POST"
+    )
     if method == "OPTIONS":
         return reply(204, {})
 
@@ -38,17 +44,23 @@ def lambda_handler(event, context):
     if missing:
         return reply(400, {"error": "Missing fields: " + ", ".join(missing)})
 
-    transfer = int(req.get("transferMin", 15))
+    try:
+        transfer = int(req.get("transferMin", 15))
+        delay_a = None if req.get("currentDelayA") in (None, "") else int(req["currentDelayA"])
+    except (TypeError, ValueError):
+        return reply(400, {"error": "transferMin and currentDelayA must be whole minutes"})
+    if not 0 <= transfer <= 120:
+        return reply(400, {"error": "transferMin must be between 0 and 120"})
     h = SAMPLE_HISTORY
     risk = risk_pct(h["fogFailed"], h["fogDays"]) if SAMPLE_FOG_LIKELY else risk_pct(h["clearFailed"], h["clearDays"])
 
     margin = None
-    if req.get("currentDelayA") is not None:
+    if delay_a is not None:
         margin = live_margin(
             hhmm_to_min(SAMPLE_SCHEDULE["depB"]),
             SAMPLE_SCHEDULE["typicalDelayB"],
             hhmm_to_min(SAMPLE_SCHEDULE["arrA"]),
-            int(req["currentDelayA"]),
+            delay_a,
             transfer,
         )
 

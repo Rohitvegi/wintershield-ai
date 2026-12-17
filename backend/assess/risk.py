@@ -8,6 +8,7 @@ COMFORTABLE = "COMFORTABLE"
 TIGHT = "TIGHT"
 HIGH_RISK = "HIGH_RISK"
 LIKELY_MISS = "LIKELY_MISS"
+NOT_ENOUGH_DATA = "NOT_ENOUGH_DATA"
 
 
 def risk_pct(days_failed, days_observed):
@@ -28,8 +29,17 @@ def live_margin(dep_b_min, typical_delay_b_min, arr_a_min, current_delay_a_min, 
     Margin = (Train B departure + its typical delay)
              - (Train A arrival + its current delay)
              - transfer time
+
+    Handles connections across midnight: A arrives 23:50, B leaves 00:30
+    is a 40-minute gap, not -1400. Connections are assumed to be within
+    12 hours of each other.
     """
-    return (dep_b_min + typical_delay_b_min) - (arr_a_min + current_delay_a_min) - transfer_min
+    margin = (dep_b_min + typical_delay_b_min) - (arr_a_min + current_delay_a_min) - transfer_min
+    if margin < -720:
+        margin += 1440
+    elif margin > 720:
+        margin -= 1440
+    return margin
 
 
 def status(risk, margin=None):
@@ -37,10 +47,13 @@ def status(risk, margin=None):
 
     <10% Comfortable, 10-30% Tight, 30-60% High risk,
     >60% or a negative live margin = Likely to miss.
+    No history and no live delay = Not enough data (never a made-up answer).
     """
     if margin is not None and margin < 0:
         return LIKELY_MISS
     if risk is None:
+        if margin is None:
+            return NOT_ENOUGH_DATA
         return TIGHT if margin is not None and margin < 10 else COMFORTABLE
     if risk > 60:
         return LIKELY_MISS
@@ -52,6 +65,9 @@ def status(risk, margin=None):
 
 
 def hhmm_to_min(text):
-    """'10:40' -> 640"""
-    h, m = text.split(":")
-    return int(h) * 60 + int(m)
+    """'10:40' -> 640. Raises ValueError for anything that isn't HH:MM."""
+    h, m = str(text).strip().split(":")
+    h, m = int(h), int(m)
+    if not (0 <= h < 24 and 0 <= m < 60):
+        raise ValueError("time must be HH:MM, got " + repr(text))
+    return h * 60 + m
