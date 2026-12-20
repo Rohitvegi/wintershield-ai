@@ -22,6 +22,16 @@ WinterShield AI covers **11,002 Indian Railways trains** and **8,598 stations** 
    - Evaluates a specific **Train A → Train B** transfer at Kanpur Central (`CNB`) using both last winter's observed connection failure rates (`131` pairs in `datasets/processed/connections.csv`) and live route weather lookahead.
    - Returns **Comfortable · Tight · High risk · Likely to miss**, time to spare (`P50` & `P85`), back-up trains to the same destination, and English/Hindi explanations (template + optional Amazon Bedrock rewrite with strict numeric verification).
 
+4. **Historical Fog Journey Replay (`GET /replay/scenarios`, `POST /replay/start`, `POST /replay/step`)**
+   - Step station-by-station through real December 2025 dense-fog journeys approaching `CNB` (`datasets/processed/replay_scenarios.json`), re-anchoring on each observed arrival delay and dynamically updating downstream delay and connection margins.
+
+5. **Ticket PDF / SMS Auto-Fill (`POST /tickets/parse`)**
+   - Extracts train number, source, destination, date, class, and masked PNR (zero PII stored) from digital IRCTC PDFs (`pymupdf`) or pasted confirmation SMS text, then auto-fills **Find Trains** or **Rescue**.
+
+6. **Models & SHAP Intelligence (`GET /models`) & Interactive Corridor Map**
+   - Evaluates predictions with **LightGBM Ensemble v1** (`trained_models/wintershield_fog_delay_v1/`, achieving **`25.83 min`** Dec 2026 multi-stop rollout MAE with pure-Python `route_model.json` fallback) alongside SHAP driver plots and out-of-time comparisons.
+   - Every expanded train timeline renders an interactive **Leaflet** dark-tile fog visibility map + **Recharts** speed/delay profile chart across stops.
+
 ---
 
 ## How the Prediction Model Works
@@ -46,8 +56,9 @@ WinterShield AI covers **11,002 Indian Railways trains** and **8,598 stations** 
 | Timetable baseline (0 delay) | `42.57` | — |
 | Single-station `CNB` winter median | `41.07` | `35.2%` |
 | Carry-forward current delay | `30.98` | `40.5%` |
-| **Compact Pure-Python Route Rollout** (runtime engine) | **`29.24`** | **`39.9%`** |
+| **Compact Pure-Python Route Rollout** (fallback engine) | **`29.24`** | **`39.9%`** |
 | **GBDT Route Rollout** (`code/ml/`) | **`28.35`** | **`41.7%`** |
+| **LightGBM Ensemble v1 Route Rollout** (primary runtime engine) | **`25.83`** | — |
 
 Segment-level December 2026 MAE: **`9.16 min`** vs. prior-only `9.64 min` (`P85` coverage `82.7%`). See [`code/ml/evaluation/eval_report.json`](code/ml/evaluation/eval_report.json).
 
@@ -63,6 +74,11 @@ Served by [`backend/local_server.py`](backend/local_server.py) (local) and AWS A
 | `GET /stations?q=` | Search all `8,598` stations by code or name |
 | `GET /connections?station=CNB` | List recorded transfer pairs at a junction |
 | `GET /route?trainA=&station=` | Ordered stops for a train (full route or upstream of `station`) |
+| `GET /models` | Combined benchmark metrics (`eval_report.json` + Stacked Ensemble v1) |
+| `GET /replay/scenarios` | List historical December 2025 dense-fog `CNB` replay scenarios |
+| `POST /replay/start` | Initialize a station-by-station replay session (`{scenarioId}`) |
+| `POST /replay/step` | Advance one station stop with observed delay re-anchoring (`{sessionId}`) |
+| `POST /tickets/parse` | Parse IRCTC PDF (`contentBase64`) or SMS `text` into journey fields (PNR masked) |
 | `POST /plan` | Find direct & 1-hop interchange trains for `{source, destination, date}` |
 | `POST /rescue` | Find mid-journey switches for `{trainA, destination, date, currentStation?, currentDelayMin?}` |
 | `POST /assess` | Connection feasibility for `{trainA, trainB, date, transferMin?, currentStation?, currentDelayA?}` |
@@ -78,15 +94,19 @@ backend/
   assess/
     lambda_function.py       HTTP router and connection assessment handler
     route_predict.py         Pan-India route rollout, 1-hop interchange, and rescue engine
+    ensemble_infer.py        LightGBM + P90 quantile inference adapter (with prior-model fallback)
+    replay.py                Historical December 2025 dense-fog step-by-step replay simulator
+    ticket_ocr.py            IRCTC PDF / text / image ticket parser (PNR-masked)
     fog.py                   Open-Meteo batched hourly route weather & CNB fog forecast
     data.py                  SQLite (network.db), CSV, and DynamoDB data access
     risk.py                  Overnight margin and risk status rules
     explain.py               English/Hindi templates + optional Amazon Bedrock rewrite
     test_assess.py           Offline unit & integration test suite
-code/ml/
-  training/train_segment_model.py   Quantile GBDT training & Dec 2026 rollout benchmark
-  models/delay_prediction/          Saved GBDT joblib models
-  evaluation/eval_report.json       Benchmark metrics
+code/
+  ml/training/train_segment_model.py   Quantile GBDT training & Dec 2026 rollout benchmark
+  ml_fog_delay/                        Stacked Ensemble (LightGBM + XGBoost + Causal GRU) training & forecast
+  preprocessing_pipeline/              Modular journey-quality preprocessing package
+trained_models/wintershield_fog_delay_v1/  Ensemble evaluation metrics & SHAP plots
 datasets/
   scripts/                   build_dataset.py, build_segments.py, build_india_network.py, make_sample.py
   processed/                 network.db, route_model.json, route_stops.csv, stations_coords.csv, timetable.csv, connections.csv, fog_days.csv

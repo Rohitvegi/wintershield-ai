@@ -1,0 +1,11 @@
+# Core data processing & Parquet I/O (Windows 11 / 16 GB RAM compatible)
+duckdb>=1.1.0
+pyarrow>=18.0.0
+pandas>=2.2.0
+numpy>=1.26.0
+polars>=1.15.0
+
+# Configuration, HTTP & CLI progress
+PyYAML>=6.0.1
+requests>=2.31.0
+tqdm>=4.66.0

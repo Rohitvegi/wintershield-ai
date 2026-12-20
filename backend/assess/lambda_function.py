@@ -11,8 +11,11 @@ import json
 from datetime import date
 
 import data
+import ensemble_infer
 import fog as fog_forecast
+import replay
 import route_predict
+import ticket_ocr
 from explain import explain
 from risk import NOT_ENOUGH_DATA, hhmm_to_min, live_margin, risk_pct, status
 
@@ -259,7 +262,18 @@ def lambda_handler(event, context):
         return reply(204, {})
     try:
         if method == "GET" and path.endswith("/health"):
-            return reply(200, {"ok": True, "dataSource": data.source_name()})
+            return reply(200, {
+                "ok": True,
+                "dataSource": data.source_name(),
+                "ensembleLoaded": ensemble_infer.is_loaded(),
+                "ocr": ticket_ocr.capabilities(),
+            })
+        if method == "GET" and path.endswith("/models"):
+            out = dict(data.get_model_metrics())
+            out["ensembleLoaded"] = ensemble_infer.is_loaded()
+            return reply(200, out)
+        if method == "GET" and path.endswith("/replay/scenarios"):
+            return reply(200, {"scenarios": replay.list_scenarios()})
         if method == "GET" and path.endswith("/stations"):
             qs = event.get("queryStringParameters") or {}
             return reply(200, {"stations": data.list_stations(qs.get("q") or ""), "dataSource": data.source_name()})
@@ -279,6 +293,35 @@ def lambda_handler(event, context):
                     for s in stops
                 ],
             })
+        if method == "POST" and path.endswith("/tickets/parse"):
+            try:
+                req = json.loads(event.get("body") or "{}")
+            except json.JSONDecodeError:
+                raise BadRequest("Body must be JSON")
+            if not isinstance(req, dict):
+                raise BadRequest("Body must be a JSON object")
+            return reply(200, ticket_ocr.parse_ticket(req))
+        if method == "POST" and path.endswith("/replay/start"):
+            try:
+                req = json.loads(event.get("body") or "{}")
+            except json.JSONDecodeError:
+                raise BadRequest("Body must be JSON")
+            out = replay.start_replay((req or {}).get("scenarioId"))
+            if "error" in out:
+                raise BadRequest(out["error"], 404)
+            return reply(200, out)
+        if method == "POST" and path.endswith("/replay/step"):
+            try:
+                req = json.loads(event.get("body") or "{}")
+            except json.JSONDecodeError:
+                raise BadRequest("Body must be JSON")
+            sid = (req or {}).get("sessionId")
+            if not sid:
+                raise BadRequest("Missing sessionId")
+            out = replay.step_replay(sid)
+            if "error" in out:
+                raise BadRequest(out["error"], 404)
+            return reply(200, out)
         if method == "POST" and path.endswith("/rescue"):
             try:
                 req = json.loads(event.get("body") or "{}")

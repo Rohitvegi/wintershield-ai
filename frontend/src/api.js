@@ -10,6 +10,31 @@ async function call(path, options) {
 
 export const getStations = (q = "") => call(`/stations?q=${encodeURIComponent(q)}`);
 
+export const getModels = () => call("/models");
+
+export const parseTicket = (payload) =>
+  call("/tickets/parse", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+export const getReplayScenarios = () => call("/replay/scenarios");
+
+export const startReplay = (scenarioId) =>
+  call("/replay/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ scenarioId }),
+  });
+
+export const stepReplay = (sessionId) =>
+  call("/replay/step", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sessionId }),
+  });
+
 export const planJourneys = (payload) =>
   call("/plan", {
     method: "POST",

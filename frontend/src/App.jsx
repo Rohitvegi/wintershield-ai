@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { assess, getConnections, getRoute, getStations, planJourneys, rescueJourney, API_URL } from "./api.js";
+import { assess, getConnections, getModels, getRoute, getStations, planJourneys, rescueJourney, API_URL } from "./api.js";
 import { STATUS, T } from "./text.js";
+import { LeafletCorridorMap, RouteAnalyticsChart } from "./components/RouteVisuals.jsx";
+import { ReplayView, TicketPanel } from "./components/TicketAndReplay.jsx";
 
 const LABEL_STYLE = {
   OBSERVED: "bg-sky-100 text-sky-800",
@@ -175,6 +177,95 @@ function Result({ r, lang, t }) {
   );
 }
 
+function CorridorMap({ segments, t }) {
+  const pts = [];
+  segments.forEach((seg, i) => {
+    if (i === 0 && seg.fromLat != null && seg.fromLon != null) {
+      pts.push({ code: seg.from, name: seg.fromName, lat: seg.fromLat, lon: seg.fromLon, vis: null, bucket: "clear", eta: "", delay: null });
+    }
+    if (seg.toLat != null && seg.toLon != null) {
+      pts.push({ code: seg.to, name: seg.toName, lat: seg.toLat, lon: seg.toLon, vis: seg.visibilityM, bucket: seg.visBucket, eta: seg.projectedEta, delay: seg.cumDelayMin });
+    }
+  });
+  return (
+    <>
+      <LeafletCorridorMap points={pts} title={t.corridorMapTitle} />
+      <RouteAnalyticsChart segments={segments} />
+    </>
+  );
+}
+
+function ModelsView({ modelData, t }) {
+  if (!modelData) {
+    return <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Loading model benchmarks...</div>;
+  }
+  const rollout = modelData.routeRollout;
+  const ens = modelData.stackedEnsemble || [];
+  return (
+    <section className="mt-6 space-y-5">
+      {rollout?.routeRolloutCNB && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">Multi-Stop Route Weather Rollout (Dec 2026 Out-of-Time · {rollout.routeRolloutCNB.journeysEvaluated} journeys)</h2>
+          <p className="mt-1 text-xs text-slate-500">Segment-level MAE: {rollout.segmentLevel?.gbdtMaeMin} min (vs {rollout.segmentLevel?.priorOnlyMaeMin} min prior-only) · P85 coverage: {rollout.segmentLevel?.p85CoveragePct}%</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 text-sm tabular-nums">
+            {Object.entries(rollout.routeRolloutCNB.maeMin || {}).map(([name, val]) => (
+              <div key={name} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-700">{name}</span>
+                <span className="font-bold text-slate-900">{val} min MAE</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {ens.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">Stacked Ensemble v1 (LightGBM + XGBoost + PyTorch Causal GRU · Jan–Feb 2026 Test)</h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-1.5 pr-3">Model</th>
+                  <th className="py-1.5 pr-3">MAE</th>
+                  <th className="py-1.5 pr-3">RMSE</th>
+                  <th className="py-1.5 pr-3">R²</th>
+                  <th className="py-1.5 pr-3">±15 min</th>
+                  <th className="py-1.5">High-Fog MAE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {ens.map((row) => (
+                  <tr key={row.model}>
+                    <td className="py-2 pr-3 font-semibold text-slate-800">{row.model}</td>
+                    <td className="py-2 pr-3">{row.MAE_all}m</td>
+                    <td className="py-2 pr-3">{row.RMSE_all}m</td>
+                    <td className="py-2 pr-3">{row.R2_all}</td>
+                    <td className="py-2 pr-3">{row.within_15min_pct}%</td>
+                    <td className="py-2">{row.MAE_high_fog}m</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {[
+          { src: "/eval/shap_bar_top15.png", title: "Top 15 Delay Drivers (mean |SHAP|)" },
+          { src: "/eval/shap_beeswarm_top15.png", title: "SHAP Directional Feature Impact" },
+          { src: "/eval/ensemble_actual_vs_predicted.png", title: "Stacked Ensemble: Actual vs Predicted" },
+        ].map((fig) => (
+          <figure key={fig.src} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <figcaption className="mb-2 text-xs font-semibold text-slate-700">{fig.title}</figcaption>
+            <img src={fig.src} alt={fig.title} className="w-full h-auto rounded border border-slate-100" />
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function RouteTimeline({ rp, t }) {
   const visBadge = (vb) => {
     if (vb === "dense_fog" || vb === "fog") return "bg-rose-100 text-rose-800";
@@ -197,7 +288,10 @@ function RouteTimeline({ rp, t }) {
         <span className="font-medium text-emerald-700">{t.recovered}: {rp.recoveredMin}m</span> ·{" "}
         <span className="font-medium text-rose-700">{t.weatherLoss}: {rp.weatherLossMin}m</span>
       </p>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3">
+        <CorridorMap segments={rp.segments} t={t} />
+      </div>
+      <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
@@ -445,6 +539,7 @@ export default function App() {
   const [rescueForm, setRescueForm] = useState({ trainA: "12565", currentStation: "", destination: "NDLS", currentDelayMin: 180, date: tomorrow() });
   const [rescueStops, setRescueStops] = useState([]);
   const [rescueResult, setRescueResult] = useState(null);
+  const [modelData, setModelData] = useState(null);
   const [list, setList] = useState({ connections: [], dataSource: null });
   const [listError, setListError] = useState("");
   const [routeStops, setRouteStops] = useState([]);
@@ -455,6 +550,7 @@ export default function App() {
 
   useEffect(() => {
     getStations().then((d) => setStations(d.stations || [])).catch(() => {});
+    getModels().then(setModelData).catch(() => {});
     getConnections()
       .then(setList)
       .catch((e) => setListError(`Can't reach the risk engine at ${API_URL} (${e.message}).`));
@@ -576,10 +672,10 @@ export default function App() {
           <div>
             <p className="text-sm font-semibold tracking-wide text-sky-700">WinterShield AI</p>
             <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">
-              {mode === "plan" ? t.planTitle : mode === "rescue" ? t.rescueTitle : t.title}
+              {mode === "plan" ? t.planTitle : mode === "rescue" ? t.rescueTitle : mode === "replay" ? t.replayTitle : mode === "models" ? t.modelsTitle : t.title}
             </h1>
             <p className="mt-2 text-slate-600">
-              {mode === "plan" ? t.planSubtitle : mode === "rescue" ? t.rescueSubtitle : t.subtitle}
+              {mode === "plan" ? t.planSubtitle : mode === "rescue" ? t.rescueSubtitle : mode === "replay" ? t.replaySubtitle : mode === "models" ? t.modelsSubtitle : t.subtitle}
             </p>
           </div>
           <div className="flex shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white text-sm" role="group" aria-label="Language">
@@ -601,6 +697,8 @@ export default function App() {
             ["plan", t.tabPlan],
             ["rescue", t.tabRescue],
             ["assess", t.tabAssess],
+            ["replay", t.tabReplay],
+            ["models", t.tabModels],
           ].map(([m, label]) => (
             <button
               key={m}
@@ -628,7 +726,27 @@ export default function App() {
 
         {mode === "plan" ? (
           <>
-            <form onSubmit={submitPlan} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <TicketPanel
+              onApplyPlan={({ source, destination, date }) => {
+                setPlanForm((f) => ({
+                  ...f,
+                  source: source || f.source,
+                  destination: destination || f.destination,
+                  date: date || f.date,
+                }));
+              }}
+              onApplyRescue={({ trainA, currentStation, destination, date }) => {
+                setRescueForm((f) => ({
+                  ...f,
+                  trainA: trainA || f.trainA,
+                  currentStation: currentStation || "",
+                  destination: destination || f.destination,
+                  date: date || f.date,
+                }));
+                setMode("rescue");
+              }}
+            />
+            <form onSubmit={submitPlan} className="mt-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label={t.sourceLabel}>
                   <input required list="station-list" placeholder={t.stationPlaceholder} value={planForm.source} onChange={setPlan("source")} className={inputClass} />
@@ -702,6 +820,10 @@ export default function App() {
             </form>
             {rescueResult && <RescueResult r={rescueResult} t={t} />}
           </>
+        ) : mode === "replay" ? (
+          <ReplayView lang={lang} />
+        ) : mode === "models" ? (
+          <ModelsView modelData={modelData} t={t} />
         ) : (
           <>
             <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -11,6 +11,7 @@ Capabilities across all 11,002 trains in network.db (or route_stops.csv fallback
 from datetime import date, datetime, time as dt_time, timedelta
 
 import data
+import ensemble_infer
 import fog as fog_forecast
 from risk import hhmm_to_min, live_margin, risk_pct, status
 
@@ -78,10 +79,14 @@ def _anchor_datetimes(stops, anchor_idx, anchor_date_str, use_dep=False):
     return arr_dts, dep_dts
 
 
-def _rollout_slice(train, stops, roll_start_idx, report_start_idx, end_idx, arr_dts, start_delay_min, model, wx_by_station, tier="EXPRESS"):
+def _rollout_slice(train, stops, roll_start_idx, report_start_idx, end_idx, arr_dts, start_delay_min, model, wx_by_station, tier="EXPRESS", category="SUF"):
     total_route_stops = len(stops)
     cur_p50 = float(start_delay_min)
     cur_p85 = float(start_delay_min)
+    prev_1 = float(start_delay_min)
+    prev_2 = float(start_delay_min)
+    cum_fog_exp = 0.0
+    use_lgb = bool(data._db() is not None and ensemble_infer.is_loaded())
     delay_at_report_start = None
     total_recovery = 0.0
     total_loss = 0.0
@@ -105,29 +110,57 @@ def _rollout_slice(train, stops, roll_start_idx, report_start_idx, end_idx, arr_
         rp = (s_to.get("seq") or (idx + 2)) / max(total_route_stops, 1)
         st = "early" if rp <= 0.4 else "mid" if rp <= 0.75 else "late_stage"
 
-        # Prefer pan-India DB prior (winter winsorized mean), fallback to route_model.json
-        base = data.get_segment_prior(train, s_from["station"], s_to["station"])
-        if base is None:
-            tkey = f"{train}#{s_from['station']}->{s_to['station']}"
-            skey = f"{s_from['station']}->{s_to['station']}"
-            pair = model["segmentPriors"].get(skey)
-            base = model.get("trainSegmentMeanPriors", {}).get(tkey)
-            if base is None:
-                base = model["trainSegmentPriors"].get(tkey)
-            if base is None:
-                base = pair.get("meanDelta", pair["medDelta"]) if pair else model["global"].get("meanDelta", model["global"]["medDelta"])
+        lgb_res = None
+        if use_lgb:
+            dep_dt_cur = (arr_dts[idx] + timedelta(minutes=float(s_from.get("haltMin") or 2.0) + cur_p50))
+            lgb_res = ensemble_infer.predict_next_stop(
+                train_number=train,
+                category=category,
+                from_station=s_from["station"],
+                to_station=s_to["station"],
+                seq=int(s_from.get("seq") or (idx + 1)),
+                dep_dt=dep_dt_cur,
+                scheduled_run_min=float(s_from.get("schedRunMin") or 30.0),
+                current_delay_min=cur_p50,
+                prev_1_delay_min=prev_1,
+                prev_2_delay_min=prev_2,
+                wx=wx,
+                cum_prev_fog_exposure_min=cum_fog_exp,
+            )
 
-        adj = (
-            model.get("tierWeatherBuckets", {}).get(f"{tier}|{vb}|{lb}")
-            or model["weatherBuckets"].get(f"{vb}|{lb}|{st}")
-            or model["visFallback"].get(vb)
-            or {"extraMeanMin": 0.0, "extraMedMin": 0.0, "extraP85Min": 6.0}
-        )
-        delta_p50 = float(base) + float(adj.get("extraMeanMin", adj.get("extraMedMin", 0.0)))
-        delta_p85 = max(delta_p50 + 2.0, float(base) + float(adj["extraP85Min"]))
+        if lgb_res is not None:
+            nxt_p50, nxt_p90, f_exp = lgb_res
+            nxt_p50 = max(-5.0, float(nxt_p50))
+            delta_p50 = nxt_p50 - cur_p50
+            delta_p85 = max(delta_p50 + 2.0, float(nxt_p90) - cur_p85)
+            prev_2, prev_1 = prev_1, cur_p50
+            cur_p50 = nxt_p50
+            cur_p85 = max(cur_p50, float(nxt_p90))
+            cum_fog_exp += f_exp
+        else:
+            # Fallback pure-Python route prior + weather-bucket model
+            base = data.get_segment_prior(train, s_from["station"], s_to["station"])
+            if base is None:
+                tkey = f"{train}#{s_from['station']}->{s_to['station']}"
+                skey = f"{s_from['station']}->{s_to['station']}"
+                pair = model["segmentPriors"].get(skey)
+                base = model.get("trainSegmentMeanPriors", {}).get(tkey)
+                if base is None:
+                    base = model["trainSegmentPriors"].get(tkey)
+                if base is None:
+                    base = pair.get("meanDelta", pair["medDelta"]) if pair else model["global"].get("meanDelta", model["global"]["medDelta"])
 
-        cur_p50 = max(-5.0, cur_p50 + delta_p50)
-        cur_p85 = max(cur_p50, cur_p85 + delta_p85)
+            adj = (
+                model.get("tierWeatherBuckets", {}).get(f"{tier}|{vb}|{lb}")
+                or model["weatherBuckets"].get(f"{vb}|{lb}|{st}")
+                or model["visFallback"].get(vb)
+                or {"extraMeanMin": 0.0, "extraMedMin": 0.0, "extraP85Min": 6.0}
+            )
+            delta_p50 = float(base) + float(adj.get("extraMeanMin", adj.get("extraMedMin", 0.0)))
+            delta_p85 = max(delta_p50 + 2.0, float(base) + float(adj["extraP85Min"]))
+            prev_2, prev_1 = prev_1, cur_p50
+            cur_p50 = max(-5.0, cur_p50 + delta_p50)
+            cur_p85 = max(cur_p50, cur_p85 + delta_p85)
 
         if idx >= report_start_idx:
             if vis_m is not None:
@@ -150,8 +183,12 @@ def _rollout_slice(train, stops, roll_start_idx, report_start_idx, end_idx, arr_
             timeline.append({
                 "from": s_from["station"],
                 "fromName": s_from.get("name") or s_from["station"],
+                "fromLat": s_from.get("lat"),
+                "fromLon": s_from.get("lon"),
                 "to": s_to["station"],
                 "toName": s_to.get("name") or s_to["station"],
+                "toLat": s_to.get("lat"),
+                "toLon": s_to.get("lon"),
                 "distKm": round(dist_km, 1),
                 "schedArr": sched_arr_next.strftime("%H:%M"),
                 "projectedEta": eta_dt.strftime("%H:%M"),
@@ -188,6 +225,7 @@ def _rollout_slice(train, stops, roll_start_idx, report_start_idx, end_idx, arr_
         "foggyStops": foggy_stops,
         "minVisibilityM": min_vis,
         "weatherCoveragePct": round(100 * wx_hits / max(len(timeline), 1)),
+        "modelUsed": "LightGBM Ensemble v1" if use_lgb else "Route Prior Model",
         "label": "FORECAST" if wx_hits > 0 else "ESTIMATE",
         "segments": timeline,
     }
@@ -209,7 +247,9 @@ def rollout_route(train, junction, journey_date, current_station=None, start_del
     wx_by_station = fog_forecast.batch_route_weather(stops[start_idx + 1 :])
     return _rollout_slice(
         train, stops, start_idx, start_idx, len(stops) - 1, arr_dts,
-        start_delay_min, model, wx_by_station, tier=meta.get("tier") or "EXPRESS",
+        start_delay_min, model, wx_by_station,
+        tier=meta.get("tier") or "EXPRESS",
+        category=meta.get("category") or "SUF",
     )
 
 
@@ -312,6 +352,7 @@ def plan_journeys(source, destination, journey_date, transfer_min=15):
             _rollout_slice(
                 train, stops, roll_start, i_src, i_dst, arr_dts, seed_delay, model, wx_by_station,
                 tier=meta.get("tier") or "EXPRESS",
+                category=meta.get("category") or "SUF",
             )
             if model else None
         )
@@ -346,14 +387,14 @@ def plan_journeys(source, destination, journey_date, transfer_min=15):
     for (ta, hub), (sa, rs, ia_s, ia_h) in interchange_legs_a.items():
         ma = data.get_train_meta(ta)
         arr_a, dep_a = _anchor_datetimes(sa, ia_s, journey_date, use_dep=True)
-        rpa = _rollout_slice(ta, sa, rs, ia_s, ia_h, arr_a, 0, model, wx_by_station, tier=ma.get("tier") or "EXPRESS") if model else None
+        rpa = _rollout_slice(ta, sa, rs, ia_s, ia_h, arr_a, 0, model, wx_by_station, tier=ma.get("tier") or "EXPRESS", category=ma.get("category") or "SUF") if model else None
         rolled_a[(ta, hub)] = (ma, sa, ia_s, ia_h, arr_a, dep_a, rpa)
 
     rolled_b = {}
     for (tb, hub), (sb, rs, ib_h, ib_d) in interchange_legs_b.items():
         mb = data.get_train_meta(tb)
         arr_b, dep_b = _anchor_datetimes(sb, ib_h, journey_date, use_dep=True)
-        rpb = _rollout_slice(tb, sb, rs, ib_h, ib_d, arr_b, 0, model, wx_by_station, tier=mb.get("tier") or "EXPRESS") if model else None
+        rpb = _rollout_slice(tb, sb, rs, ib_h, ib_d, arr_b, 0, model, wx_by_station, tier=mb.get("tier") or "EXPRESS", category=mb.get("category") or "SUF") if model else None
         rolled_b[(tb, hub)] = (mb, sb, ib_h, ib_d, arr_b, dep_b, rpb)
 
     conn_out = []
@@ -441,7 +482,7 @@ def rescue_journey(train_a, destination, journey_date, current_station=None, cur
     arr_a, dep_a = _anchor_datetimes(stops_a, i_cur, journey_date, use_dep=True)
     wx_a = fog_forecast.batch_route_weather(stops_a[i_cur + 1 : i_dst + 1]) if model else {}
     stay_rp = (
-        _rollout_slice(ta, stops_a, i_cur, i_cur, i_dst, arr_a, current_delay_min, model, wx_a, tier=meta_a.get("tier") or "EXPRESS")
+        _rollout_slice(ta, stops_a, i_cur, i_cur, i_dst, arr_a, current_delay_min, model, wx_a, tier=meta_a.get("tier") or "EXPRESS", category=meta_a.get("category") or "SUF")
         if model else None
     )
     stay_delay = stay_rp["predictedDelayP50Min"] if stay_rp else current_delay_min
@@ -506,7 +547,7 @@ def rescue_journey(train_a, destination, journey_date, current_station=None, cur
         mb = data.get_train_meta(tb)
         dep_date = dep_b_dt.strftime("%Y-%m-%d")
         arr_b, _ = _anchor_datetimes(sb, ib_h, dep_date, use_dep=True)
-        rpb = _rollout_slice(tb, sb, rs, ib_h, ib_d, arr_b, 0, model, wx_b, tier=mb.get("tier") or "EXPRESS") if model else None
+        rpb = _rollout_slice(tb, sb, rs, ib_h, ib_d, arr_b, 0, model, wx_b, tier=mb.get("tier") or "EXPRESS", category=mb.get("category") or "SUF") if model else None
         delay_b_dst = rpb["predictedDelayP50Min"] if rpb else 0
         delay_b_hub = rpb["startDelayMin"] if rpb else 0
         # Effective margin at hub considering Train B's own predicted delay at hub

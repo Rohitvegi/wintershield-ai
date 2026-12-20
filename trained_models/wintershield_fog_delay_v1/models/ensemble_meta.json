@@ -1,0 +1,60 @@
+{
+  "weights": {
+    "LightGBM": 0.9807,
+    "XGBoost": 0.0,
+    "Causal_GRU": 0.0212,
+    "intercept": -0.1475
+  },
+  "metrics": [
+    {
+      "model": "LightGBM (Test)",
+      "MAE_all": 5.414,
+      "RMSE_all": 10.703,
+      "R2_all": 0.9619,
+      "within_10min_pct": 86.17,
+      "within_15min_pct": 92.79,
+      "MAE_high_fog": 6.775,
+      "MAE_no_fog": 5.231
+    },
+    {
+      "model": "XGBoost (Test)",
+      "MAE_all": 5.8,
+      "RMSE_all": 11.975,
+      "R2_all": 0.9523,
+      "within_10min_pct": 85.11,
+      "within_15min_pct": 91.98,
+      "MAE_high_fog": 7.598,
+      "MAE_no_fog": 5.558
+    },
+    {
+      "model": "Causal GRU (Test)",
+      "MAE_all": 5.781,
+      "RMSE_all": 11.87,
+      "R2_all": 0.9531,
+      "within_10min_pct": 85.06,
+      "within_15min_pct": 91.68,
+      "MAE_high_fog": 7.715,
+      "MAE_no_fog": 5.521
+    },
+    {
+      "model": "Stacked Ensemble",
+      "MAE_all": 5.397,
+      "RMSE_all": 10.706,
+      "R2_all": 0.9618,
+      "within_10min_pct": 86.19,
+      "within_15min_pct": 92.78,
+      "MAE_high_fog": 6.767,
+      "MAE_no_fog": 5.213
+    },
+    {
+      "model": "Baseline (Persist)",
+      "MAE_all": 6.821,
+      "RMSE_all": 14.297,
+      "R2_all": 0.9319,
+      "within_10min_pct": 80.86,
+      "within_15min_pct": 87.66,
+      "MAE_high_fog": 8.689,
+      "MAE_no_fog": 6.57
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+model,MAE_all,RMSE_all,R2_all,within_10min_pct,within_15min_pct,MAE_high_fog,MAE_no_fog
+LightGBM (Test),5.414,10.703,0.9619,86.17,92.79,6.775,5.231
+XGBoost (Test),5.8,11.975,0.9523,85.11,91.98,7.598,5.558
+Causal GRU (Test),5.781,11.87,0.9531,85.06,91.68,7.715,5.521
+Stacked Ensemble,5.397,10.706,0.9618,86.19,92.78,6.767,5.213
+Baseline (Persist),6.821,14.297,0.9319,80.86,87.66,8.689,6.57

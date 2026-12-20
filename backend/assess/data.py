@@ -346,3 +346,29 @@ def get_route_model():
                 path = local
         _cache[key] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
     return _cache[key]
+
+
+def get_model_metrics():
+    """Return combined evaluation metrics from route rollout and v1 stacked ensemble."""
+    key = ("model_metrics",)
+    if key in _cache:
+        return _cache[key]
+    here = Path(__file__).resolve().parent
+    eval_paths = [ROOT / "code" / "ml" / "evaluation" / "eval_report.json", here / "eval_report.json"]
+    ens_csv_paths = [ROOT / "trained_models" / "wintershield_fog_delay_v1" / "evaluation" / "model_comparison_metrics.csv", here / "model_comparison_metrics.csv"]
+    ens_meta_paths = [ROOT / "trained_models" / "wintershield_fog_delay_v1" / "models" / "ensemble_meta.json", here / "ensemble_meta.json"]
+
+    rollout = next((json.loads(p.read_text(encoding="utf-8")) for p in eval_paths if p.exists()), None)
+    ensemble_meta = next((json.loads(p.read_text(encoding="utf-8")) for p in ens_meta_paths if p.exists()), None)
+    ensemble_rows = []
+    csv_p = next((p for p in ens_csv_paths if p.exists()), None)
+    if csv_p:
+        with open(csv_p, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                ensemble_rows.append({
+                    k: (float(v) if k != "model" and v not in (None, "") else v)
+                    for k, v in r.items()
+                })
+    out = {"routeRollout": rollout, "stackedEnsemble": ensemble_rows, "ensembleMeta": ensemble_meta}
+    _cache[key] = out
+    return out

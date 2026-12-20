@@ -16,19 +16,22 @@ REGION=ap-south-1
 FN=wintershield-assess
 ROLE=wintershield-assess-role
 API=wintershield-api
-ROUTES=("POST /assess" "POST /plan" "POST /rescue" "GET /connections" "GET /stations" "GET /route" "GET /health")
+ROUTES=("POST /assess" "POST /plan" "POST /rescue" "POST /tickets/parse" "POST /replay/start" "POST /replay/step" "GET /replay/scenarios" "GET /connections" "GET /stations" "GET /route" "GET /models" "GET /health")
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 echo "AWS account $ACCOUNT, region $REGION"
 
-# 1. Package the code + pan-India network & calibrated route model (no extra packages needed)
+# 1. Package the code + pan-India network & calibrated route model (falls back cleanly when LightGBM/PyMuPDF layers aren't attached)
 rm -f /tmp/assess.zip
-(cd "$HERE/backend/assess" && zip -q /tmp/assess.zip lambda_function.py risk.py data.py fog.py explain.py route_predict.py)
-for extra in route_stops.csv route_model.json network.db; do
+(cd "$HERE/backend/assess" && zip -q /tmp/assess.zip lambda_function.py risk.py data.py fog.py explain.py route_predict.py ensemble_infer.py replay.py ticket_ocr.py)
+for extra in route_stops.csv route_model.json network.db replay_scenarios.json; do
   if [ -f "$HERE/datasets/processed/$extra" ]; then
     (cd "$HERE/datasets/processed" && zip -q /tmp/assess.zip "$extra")
   fi
 done
+[ -f "$HERE/code/ml/evaluation/eval_report.json" ] && (cd "$HERE/code/ml/evaluation" && zip -q /tmp/assess.zip eval_report.json)
+[ -f "$HERE/trained_models/wintershield_fog_delay_v1/evaluation/model_comparison_metrics.csv" ] && (cd "$HERE/trained_models/wintershield_fog_delay_v1/evaluation" && zip -q /tmp/assess.zip model_comparison_metrics.csv)
+[ -f "$HERE/trained_models/wintershield_fog_delay_v1/models/ensemble_meta.json" ] && (cd "$HERE/trained_models/wintershield_fog_delay_v1/models" && zip -q /tmp/assess.zip ensemble_meta.json)
 echo "Packaged backend/assess"
 
 # 2. IAM role the Lambda runs as (logs + read DynamoDB [+ Bedrock])

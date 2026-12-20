@@ -95,7 +95,7 @@ def batch_route_weather(stations):
         url = (
             "https://api.open-meteo.com/v1/forecast?"
             f"latitude={lats}&longitude={lons}"
-            "&hourly=visibility,relative_humidity_2m,temperature_2m,wind_speed_10m,precipitation"
+            "&hourly=visibility,relative_humidity_2m,temperature_2m,dew_point_2m,surface_pressure,wind_speed_10m,precipitation"
             "&timezone=Asia%2FKolkata&past_days=1&forecast_days=16"
         )
         try:
@@ -121,16 +121,24 @@ def weather_at_hour(hourly, dt_local):
         idx = times.index(target)
     except ValueError:
         return None
-    vis = (hourly.get("visibility") or [None])[idx]
-    rh = (hourly.get("relative_humidity_2m") or [None])[idx]
-    temp = (hourly.get("temperature_2m") or [None])[idx]
-    wind = (hourly.get("wind_speed_10m") or [None])[idx]
-    precip = (hourly.get("precipitation") or [None])[idx]
+    def _at(key):
+        arr = hourly.get(key)
+        return arr[idx] if arr and idx < len(arr) else None
+
+    vis = _at("visibility")
+    rh = _at("relative_humidity_2m")
+    temp = _at("temperature_2m")
+    dew = _at("dew_point_2m")
+    pres = _at("surface_pressure")
+    wind = _at("wind_speed_10m")
+    precip = _at("precipitation")
     return {
         "hour": target,
         "visibilityM": round(vis) if vis is not None else None,
         "humidity": round(rh) if rh is not None else None,
         "tempC": round(temp, 1) if temp is not None else None,
+        "dewPointC": round(dew, 1) if dew is not None else None,
+        "pressureHpa": round(pres, 1) if pres is not None else None,
         "windKmh": round(wind, 1) if wind is not None else None,
         "precipMm": round(precip, 1) if precip is not None else None,
     }

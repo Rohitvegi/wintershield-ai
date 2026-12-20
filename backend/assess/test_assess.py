@@ -133,4 +133,37 @@ assert call("POST", "/rescue", {"trainA": "90102"})[0] == 400
 rc_res, r_res = call("POST", "/rescue", {"trainA": "90102", "currentStation": "PRYJ", "currentDelayMin": 90, "destination": "CNB", "date": "2026-12-18"})
 assert rc_res == 200 and r_res["switchCount"] >= 1 and r_res["switches"][0]["trainB"] == "90103", r_res
 assert r_res["switches"][0]["minutesSaved"] > 0, r_res
+mc, mbody = call("GET", "/models")
+assert mc == 200 and "routeRollout" in mbody and "stackedEnsemble" in mbody, mbody
+
+# Ticket parser (/tickets/parse)
+tc, tbody = call("POST", "/tickets/parse", {"text": "PNR: 4215896321 Train No: 90102 From: Prayagraj (PRYJ) To: Kanpur Central (CNB) Date: 18-Dec-2026 Class: 3A Status: CNF"})
+assert tc == 200 and tbody["status"] == "extraction_completed" and tbody["trainNumber"] == "90102", tbody
+assert tbody["pnrMasked"] == "XXXXXX6321" and tbody["source"] == "PRYJ" and tbody["destination"] == "CNB", tbody
+assert call("POST", "/tickets/parse", {})[1]["status"] == "extraction_failed"
+
+# Replay endpoints (/replay/scenarios, /replay/start, /replay/step)
+_data._cache["scenarios"] = [{
+    "id": "test_cnb_fog",
+    "name": "90102 -> 90103 @ CNB (Test Fog)",
+    "historicalDate": "2025-12-18",
+    "trainA": "90102",
+    "nameA": "Test Express A",
+    "trainB": "90103",
+    "nameB": "Test Express B",
+    "schedArrCnbA": "06:12",
+    "schedDepCnbB": "07:00",
+    "typicalDelayB": 0,
+    "stops": [
+        {"station": "PRYJ", "name": "Prayagraj", "lat": 25.44, "lon": 81.83, "schedArr": "04:00", "actualDelayMin": 20, "visibilityM": 200, "tempC": 8.0, "dewPointC": 7.5, "humidity": 97, "windKmh": 3.0, "schedRunFromPrevMin": 0.0, "segKm": 0.0},
+        {"station": "FTP", "name": "Fatehpur", "lat": 25.92, "lon": 80.81, "schedArr": "05:20", "actualDelayMin": 45, "visibilityM": 150, "tempC": 7.5, "dewPointC": 7.2, "humidity": 98, "windKmh": 2.5, "schedRunFromPrevMin": 80.0, "segKm": 115.0},
+        {"station": "CNB", "name": "Kanpur Central", "lat": 26.45, "lon": 80.35, "schedArr": "06:12", "actualDelayMin": 55, "visibilityM": 120, "tempC": 7.0, "dewPointC": 6.8, "humidity": 99, "windKmh": 2.0, "schedRunFromPrevMin": 52.0, "segKm": 75.0},
+    ],
+}]
+rc1, rlist = call("GET", "/replay/scenarios")
+assert rc1 == 200 and len(rlist["scenarios"]) == 1, rlist
+rc2, rstart = call("POST", "/replay/start", {"scenarioId": "test_cnb_fog"})
+assert rc2 == 200 and rstart["step"] == 0 and rstart["assessment"]["currentStop"] == "PRYJ" and "sessionId" in rstart, rstart
+rc3, rstep = call("POST", "/replay/step", {"sessionId": rstart["sessionId"]})
+assert rc3 == 200 and rstep["step"] == 1 and rstep["whatChanged"]["station"] == "FTP" and rstep["whatChanged"]["observedDelayMin"] == 45, rstep
 print("All checks passed")

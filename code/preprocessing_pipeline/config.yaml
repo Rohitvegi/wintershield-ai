@@ -1,0 +1,98 @@
+# Intelligent Indian Railways Dataset Preprocessing Pipeline Configuration
+# All paths use Windows-compatible format and are resolved relative to output_root if relative.
+
+paths:
+  # CRITICAL: Read-only parent dataset (never modified, overwritten, renamed, or deleted)
+  parent_parquet: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\datasets\\processed\\indian_railways_fog_normal.parquet"
+
+  # Main output root directory
+  output_root: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\datasets\\preprocessing_output"
+
+  # Existing external resources (read-only by default unless --resume-crawl is explicitly invoked)
+  railpull_root: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\external\\railpull"
+  railpull_schedules_dir: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\external\\railpull\\data\\raw\\schedules"
+  railpull_status_file: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\external\\railpull\\data\\raw\\crawl-status.json"
+  railpull_errors_file: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\external\\railpull\\data\\raw\\errors.json"
+  datameet_stations_json: "C:\\Users\\k.Namruth\\Downloads\\hackathon_amazon\\external\\datameet\\stations.json"
+
+  # Working subdirectories (relative to output_root)
+  working_dir: "data/working"
+  cache_dir: "data/cache"
+  reference_db_dir: "data/railway_reference_database"
+  checkpoints_dir: "checkpoints"
+  logs_dir: "logs"
+  reports_dir: "reports"
+  final_output_dir: "final_output"
+
+runtime:
+  # Tuned for Windows 11, AMD Ryzen 7 5825U, 16 GB RAM
+  duckdb_memory_limit: "6GB"
+  duckdb_threads: 4
+  parquet_row_group_size: 100000
+  parquet_compression: "zstd"
+  log_level: "INFO"
+
+dataset:
+  # Exact 17 original columns — enforced on final cleaned Parquet
+  expected_columns:
+    - train_number
+    - train_name
+    - category
+    - start_date
+    - status
+    - seq
+    - station_code
+    - scheduled_arrival
+    - scheduled_departure
+    - actual_arrival
+    - actual_departure
+    - arrival_reported
+    - departure_reported
+    - arrival_delay_min
+    - departure_delay_min
+    - run_quality
+    - source_date
+  # Selected months of interest for fog vs normal analysis
+  selected_months: [11, 12, 1, 2, 4, 5]
+
+sample:
+  # Representative sample size for pre-execution verification (50-100 journeys)
+  target_journeys: 80
+  seed: 42
+  output_subdir: "sample_run"
+
+ntes_crawler:
+  # Polite crawling settings when resuming missing trains
+  pause_seconds: 1.2
+  jitter_seconds: 0.4
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 30
+  max_retries: 4
+  max_consecutive_failures: 12
+  batch_checkpoint_size: 25
+
+matching:
+  # Require 100% exact station-sequence match for EXTERNAL_CURRENT_TIMETABLE fallback
+  # (safest default: prevents mis-matching trains rerouted between 2025-2026 and late 2026)
+  require_exact_route_match_for_fallback: true
+  # Minimum station-code overlap ratio if require_exact_route_match_for_fallback is set to false
+  min_route_overlap_ratio: 1.0
+  # Require exact preceding and succeeding station match to recover a missing station_code
+  require_neighbor_agreement: true
+  # Allow current (late-2026) NTES timetable as fallback ONLY when historical timetable unavailable
+  # and route matches cleanly; always tagged EXTERNAL_CURRENT_TIMETABLE
+  allow_current_timetable_fallback: true
+  # Recover blank train_name / category when train route matches cleanly
+  recover_blank_train_metadata: true
+
+validation:
+  # Delay thresholds for flagging suspicious records (flagged, NOT deleted)
+  min_plausible_delay_min: -120
+  max_plausible_delay_min: 720
+  # Maximum scheduled halt duration (minutes) before flagging
+  max_plausible_halt_min: 360
+  # Minimum stations required for a valid journey
+  min_journey_stations: 2
+  # Exclude a journey ONLY if it has < min_journey_stations OR 0 valid station_codes OR 0 usable timestamps
+  exclude_single_station_journeys: true
+  exclude_zero_timestamp_journeys: true
