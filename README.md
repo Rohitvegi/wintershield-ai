@@ -148,16 +148,7 @@ To enable optional Amazon Bedrock natural-language explanations, grant model acc
 
 ---
 
-## Team
 
-| Member | Focus |
-| :--- | :--- |
-| **Rohit Naidu** | Architecture, pan-India routing & rescue engine, backend, AWS deployment (`backend/`, `infra/`) |
-| **Vaishnavi** | Frontend UI & bilingual experience (`frontend/`) |
-| **Namruth** | Data preprocessing, fog/ML research & evaluation (`datasets/`, `code/ml/`, `research/`) |
-| **Keerthana** | Station research, documentation & demo (`docs/`) |
-
----
 
 ## Data Credits & Acknowledgments
 
