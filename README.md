@@ -176,7 +176,6 @@ To enable optional Amazon Bedrock natural-language explanations, grant model acc
 - **Station coordinates:** [DataMeet Indian Railways](https://github.com/datameet/railways) `stations.json`.
 - **Weather & visibility:** [Open-Meteo](https://open-meteo.com) Forecast & Historical Forecast APIs (CC-BY-4.0) and NOAA Integrated Surface Database (ISD).
 - **Background research:** [RSTGCN](https://github.com/KoyenaChowdhury/RSTGCN).
-- **AI coding tools used:** Claude and Gemini coding assistants (disclosed per hackathon guidelines).
 
 ## License
 
