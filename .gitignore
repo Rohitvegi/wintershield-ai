@@ -1,8 +1,12 @@
 # Data stays in S3, never in Git
 *.parquet
 data/raw/
+datasets/raw/
 *.csv
 !data/processed/*.csv
+!datasets/processed/*.csv
+!datasets/sample/*.csv
+!datasets/metadata/*.csv
 
 # Python
 __pycache__/
@@ -15,6 +19,7 @@ node_modules/
 dist/
 .env
 .env.*
+!.env.example
 
 # AWS / OS
 .aws-sam/

@@ -1,0 +1,14 @@
+{
+  "built": "2026-12-19T06:55:46+00:00",
+  "station": "CNB",
+  "period": "01 Dec 2025 - 07 Feb 2026",
+  "transferMinAssumed": 15,
+  "fogDefinition": "visibility < 1000 m between 20:00 (previous day) and 10:00 IST",
+  "fogSource": "Open-Meteo reanalysis: humidity >= 97% and wind < 10 km/h (proxy, no visibility)",
+  "fogLabel": "ESTIMATE",
+  "trainSource": "huggingface.co/datasets/pjay-in/indian-railways-delays (2025-02-08_2026-02-07), CC-BY-4.0",
+  "trains": 202,
+  "connections": 131,
+  "fogNights": 33,
+  "clearNights": 36
+}

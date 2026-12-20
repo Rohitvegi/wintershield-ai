@@ -1,0 +1,25 @@
+{
+  "trainSegments": 101991,
+  "testSegments": 22162,
+  "segmentLevel": {
+    "gbdtMaeMin": 9.16,
+    "priorOnlyMaeMin": 9.64,
+    "p85CoveragePct": 82.7
+  },
+  "routeRolloutCNB": {
+    "journeysEvaluated": 884,
+    "maeMin": {
+      "timetableBaseline": 42.57,
+      "carryForwardCurrentDelay": 30.98,
+      "singleStationCNBMedian": 41.07,
+      "routeRolloutCompact": 29.24,
+      "routeRolloutGBDT": 28.35
+    },
+    "within15MinPct": {
+      "carryForwardCurrentDelay": 40.5,
+      "singleStationCNBMedian": 35.2,
+      "routeRolloutCompact": 39.9,
+      "routeRolloutGBDT": 41.7
+    }
+  }
+}
